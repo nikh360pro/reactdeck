@@ -257,7 +257,9 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 
     func setWriter(_ new: VideoTrackWriter?) { queue.sync { writer = new } }
     func setLimit(frames: Int) { queue.sync { writer?.setLimit(frames: frames) } }
-    func advance() { queue.async { self.writer?.advance(to: HostClock.now - CMTime(value: 1, timescale: 2)) } }
+    /// Screen pictures arrive within a few hundredths of a second, so waiting a quarter second is safe,
+    /// and it leaves few enough frames to write that a paused video resumes without a stutter.
+    func advance() { queue.async { self.writer?.advance(to: HostClock.now - CMTime(value: 1, timescale: 4)) } }
 }
 
 /// Everything the Mac plays. Runs apart from the picture, so closing a recorded window or

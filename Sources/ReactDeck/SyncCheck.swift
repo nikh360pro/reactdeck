@@ -27,7 +27,7 @@ enum SyncCheck {
         }
     }
 
-    static func run(_ recorder: Recorder, in parent: URL, fps: Int) async throws -> Outcome {
+    static func run(_ recorder: Recorder, in parent: URL, fps: Int, flashes: Int = 4) async throws -> Outcome {
         try await recorder.screen.start(target: nil, fps: fps, showsCursor: false, showSelf: true)
         try await recorder.desktop.start(includeSelf: true)
 
@@ -51,7 +51,7 @@ enum SyncCheck {
 
         try await Task.sleep(for: .seconds(1))
         try recorder.begin(in: parent, fps: fps)
-        for _ in 0..<4 {
+        for _ in 0..<flashes {
             try await Task.sleep(for: .milliseconds(1200))
             window.backgroundColor = .white
             window.displayIfNeeded()

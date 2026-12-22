@@ -16,6 +16,7 @@ final class Recorder {
     private var screenWriter: VideoTrackWriter?
     private var micWriter: AudioTrackWriter?
     private var desktopWriter: AudioTrackWriter?
+    private var pump: Task<Void, Never>?
 
     var elapsed: Double { manifest == nil ? 0 : max(0, (HostClock.now - start).seconds) }
 
@@ -50,18 +51,22 @@ final class Recorder {
         screen.setWriter(screenWriter)
         mic.setWriter(micWriter)
         desktop.setWriter(desktopWriter)
+        // Keeps still pictures flowing to disk. The encoder takes only a few frames at a time, so
+        // without this a screen that was still falls behind and loses the next changes. It runs
+        // apart from the interface, which may be busy.
+        pump = Task.detached { [camera, screen] in
+            while !Task.isCancelled {
+                camera.advance()
+                screen.advance()
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
         self.folder = folder
         self.manifest = manifest
     }
 
     private func bitrate(_ info: VideoInfo, fps: Int, bitsPerPixel: Double) -> Int {
         Int(Double(info.width * info.height * fps) * bitsPerPixel)
-    }
-
-    /// Keeps still pictures flowing to disk.
-    func tick() {
-        camera.advance()
-        screen.advance()
     }
 
     // `elapsed` reads the manifest, so it must be worked out before the manifest is changed.
@@ -92,6 +97,7 @@ final class Recorder {
         desktop.setLimit(frames: samples)
         // Let sound and pictures still travelling through the system arrive before closing.
         try await Task.sleep(for: .milliseconds(700))
+        pump?.cancel()
         camera.setWriter(nil)
         screen.setWriter(nil)
         mic.setWriter(nil)

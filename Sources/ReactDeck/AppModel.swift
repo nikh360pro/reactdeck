@@ -211,7 +211,6 @@ final class AppModel {
         checks = currentChecks(mic: mic, desktop: desktop)
 
         guard phase == .recording else { return }
-        recorder.tick()
         elapsed = recorder.elapsed
         if now - lastVoice < 0.6 { untouched = 0 } else if now - lastSource < 1.5 { untouched += 0.1 }
 

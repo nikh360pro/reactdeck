@@ -56,7 +56,7 @@ enum SelfTest {
 
             // Stops the normal start-up from swapping streams underneath the check.
             model.phase = .working("Checking sync")
-            let outcome = try await SyncCheck.run(model.recorder, in: output, fps: 30)
+            let outcome = try await SyncCheck.run(model.recorder, in: output, fps: 30, flashes: 12)
             let manifest = try outcome.folder.load()
             print("SYNCCHECK codec=\(VideoTrackWriter.bestCodec.rawValue) frames=\(manifest.durationFrames) camera=\(manifest.camera != nil) screen=\(manifest.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(manifest.hasMic)")
             print("SYNCCHECK flashes=\(outcome.flashes) desktop=\(outcome.desktopBeeps) mic=\(outcome.micBeeps)")
