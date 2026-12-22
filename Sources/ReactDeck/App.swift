@@ -47,10 +47,12 @@ enum SelfTest {
             // A normal recording first, exactly as the Record button makes it.
             model.saveFolder = output
             await model.record()
-            try await Task.sleep(for: .seconds(3))
+            try await Task.sleep(for: .seconds(2))
+            model.mark()
+            try await Task.sleep(for: .seconds(2))
             await model.stop()
             let normal = model.result?.manifest
-            print("SYNCCHECK normal recording: frames=\(normal?.durationFrames ?? 0) screen=\(normal?.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(normal?.hasMic ?? false) error=\(model.errorMessage ?? "none") log=\(normal?.log.map(\.message) ?? [])")
+            print("SYNCCHECK normal recording: frames=\(normal?.durationFrames ?? 0) screen=\(normal?.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(normal?.hasMic ?? false) marks=\(normal?.marks ?? []) error=\(model.errorMessage ?? "none") log=\(normal?.log.map(\.message) ?? [])")
 
             // Stops the normal start-up from swapping streams underneath the check.
             model.phase = .working("Checking sync")

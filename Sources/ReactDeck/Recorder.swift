@@ -64,13 +64,17 @@ final class Recorder {
         screen.advance()
     }
 
+    // `elapsed` reads the manifest, so it must be worked out before the manifest is changed.
+    // Swift stops the app if both happen in one step.
     func mark() {
-        manifest?.marks.append(elapsed)
+        let time = elapsed
+        manifest?.marks.append(time)
         save()
     }
 
     func log(_ message: String) {
-        manifest?.log.append(LogEntry(time: elapsed, message: message))
+        let time = elapsed
+        manifest?.log.append(LogEntry(time: time, message: message))
         save()
     }
 
