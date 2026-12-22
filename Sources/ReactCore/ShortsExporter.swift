@@ -10,10 +10,12 @@ enum ShortsExporter {
         let composition = AVMutableComposition()
 
         func add(_ url: URL, _ type: AVMediaType) async throws -> AVMutableCompositionTrack? {
-            guard let source = try await AVURLAsset(url: url).loadTracks(withMediaType: type).first,
+            let asset = AVURLAsset(url: url)
+            guard let source = try await asset.loadTracks(withMediaType: type).first,
                   let track = composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)
             else { return nil }
-            try track.insertTimeRange(range, of: source, at: .zero)
+            // A track does not keep its file open. Without this, inserting it fails with -12780.
+            try withExtendedLifetime(asset) { try track.insertTimeRange(range, of: source, at: .zero) }
             return track
         }
         guard let cameraTrack = try await add(folder.camera, .video), let screenTrack = try await add(folder.screen, .video) else { return }

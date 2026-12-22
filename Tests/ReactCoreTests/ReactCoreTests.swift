@@ -231,6 +231,36 @@ final class ReactCoreTests: XCTestCase {
                        "file://localhost/Users/zo%C3%A9/My%20&amp;%20Vids/a.mov")
     }
 
+    // MARK: Shorts
+
+    func testShortIsAFinishedVerticalVideo() async throws {
+        let session = SessionFolder(url: folder)
+        for name in ["camera.mov", "screen.mov"] {
+            let writer = try videoWriter(name)
+            for second in 0..<12 { push(writer, picture(Int32(60 + second * 10)), Double(second)) }
+            try await writer.finish(frames: 360)
+        }
+        try speech([2...10], length: 12, channels: 1, bits: 24, to: session.mic)
+        try speech([4...8], length: 12, channels: 2, bits: 16, to: session.desktop)
+        var manifest = SessionManifest(fps: 30)
+        manifest.durationFrames = 360
+        manifest.state = .recorded
+        manifest.camera = VideoInfo(width: 640, height: 360)
+        manifest.screen = VideoInfo(width: 640, height: 360)
+        manifest.hasMic = true
+        manifest.hasDesktop = true
+        manifest.marks = [8]
+        try session.save(manifest)
+
+        let result = try await EditorPack.build(session, makeShorts: true) { _ in }
+        let short = AVURLAsset(url: try XCTUnwrap(result.shorts.first))
+        let video = try await short.loadTracks(withMediaType: .video), audio = try await short.loadTracks(withMediaType: .audio)
+        let size = try await XCTUnwrap(video.first).load(.naturalSize), length = try await short.load(.duration).seconds
+        XCTAssertEqual(size, CGSize(width: 1080, height: 1920))
+        XCTAssertEqual(audio.count, 1)
+        XCTAssertEqual(length, 12, accuracy: 0.1)
+    }
+
     // MARK: Safety
 
     func testCrashedRecordingIsRecovered() async throws {
