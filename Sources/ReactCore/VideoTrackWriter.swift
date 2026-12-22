@@ -101,7 +101,8 @@ public final class VideoTrackWriter {
     /// Keeps the file growing while the source has nothing new to show.
     public func advance(to time: CMTime) {
         guard let start else { return }
-        drain(to: Int(((time - start).seconds * Double(fps)).rounded(.down)))
+        // The tolerance stops 69 frames being computed as 68.999 and rounded down.
+        drain(to: Int(((time - start).seconds * Double(fps) + 1e-6).rounded(.down)))
     }
 
     /// Pads to exactly `frames` and closes the file.

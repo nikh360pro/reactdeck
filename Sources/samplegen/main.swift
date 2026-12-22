@@ -5,6 +5,7 @@ import AVFoundation
 import ReactCore
 import VideoToolbox
 
+setvbuf(stdout, nil, _IONBF, 0)
 let parent = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "sample")
 let fps = 30, length = 90.0
 let session = SessionFolder(url: parent.appendingPathComponent("Sample Reaction"))
@@ -59,7 +60,7 @@ func record(_ url: URL, _ info: VideoInfo, bitrate: Int, _ draw: @escaping (Doub
     for step in 0..<Int(length * 10) {
         let t = Double(step) / 10
         writer.append(canvas.draw { draw(t) }, at: at(t))
-        while writer.framesWritten < Int(t * Double(fps)), writer.failure == nil {
+        while writer.framesWritten < step * fps / 10, writer.failure == nil {
             try await Task.sleep(for: .milliseconds(1))
             writer.advance(to: at(t))
         }
