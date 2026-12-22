@@ -10,7 +10,11 @@ defaults:
     shell: bash -eo pipefail {0}
 jobs:
   test:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +23,7 @@ jobs:
       - run: swift test --skip-build --parallel
 
   app:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +51,7 @@ jobs:
           path: dist/ReactDeck.dmg
 
   sample:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -61,10 +65,12 @@ jobs:
   # The real app on a real Mac screen, on the oldest and newest system GitHub offers.
   live:
     needs: [app, sample]
+    # A broken sample should not hide whether live recording works.
+    if: ${{ !cancelled() && needs.app.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-26, macos-26-intel, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

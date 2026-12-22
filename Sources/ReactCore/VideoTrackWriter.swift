@@ -16,7 +16,10 @@ public final class VideoTrackWriter {
     private let fps: Int
     private var start: CMTime?
     private var limit = Int.max
-    private var lastBuffer: CVPixelBuffer?
+    /// The picture on screen now, repeated until the next one is due.
+    private var current: CVPixelBuffer?
+    /// Pictures the encoder has not taken yet, each with the frame where it must first appear.
+    private var waiting: [(slot: Int, picture: CVPixelBuffer)] = []
     private var scaler: VTPixelTransferSession?
 
     public init(url: URL, info: VideoInfo, fps: Int, bitrate: Int, codec: AVVideoCodecType = .hevc) throws {
@@ -62,26 +65,29 @@ public final class VideoTrackWriter {
     public func append(_ buffer: CVPixelBuffer, at time: CMTime) {
         guard let start, let picture = fitted(buffer) else { return }
         let position = (time - start).seconds * Double(fps)
-        defer { lastBuffer = picture }
-        guard position > -0.5 else { return }
+        guard position > -0.5 else { current = picture; return }
 
         // Snap to the expected slot unless clearly off. Without this slack, a camera whose
         // timing sits between two slots would flip-flop and stutter.
-        let slot: Int
-        if abs(position - Double(framesWritten)) <= 0.75 {
-            slot = framesWritten
+        let next = waiting.last.map { $0.slot + 1 } ?? framesWritten
+        let slot = abs(position - Double(next)) <= 0.75 ? next : Int(position.rounded())
+        if slot >= next {
+            // Holding many pictures would starve the capture system, so a busy encoder loses
+            // in-between pictures. It never shows one early.
+            if waiting.count == 4 { waiting.removeLast() }
+            waiting.append((slot, picture))
+        } else if waiting.isEmpty {
+            current = picture
         } else {
-            slot = Int(position.rounded())
+            waiting[waiting.count - 1].picture = picture
         }
-        guard slot >= framesWritten else { return }
-        repeatLast(until: slot, fallback: picture)
-        if framesWritten == slot { write(picture) }
+        drain(to: slot + 1)
     }
 
     /// Keeps the file growing while the source has nothing new to show.
     public func advance(to time: CMTime) {
         guard let start else { return }
-        repeatLast(until: Int(((time - start).seconds * Double(fps)).rounded(.down)), fallback: nil)
+        drain(to: Int(((time - start).seconds * Double(fps)).rounded(.down)))
     }
 
     /// Pads to exactly `frames` and closes the file.
@@ -89,7 +95,7 @@ public final class VideoTrackWriter {
         limit = frames
         while framesWritten < frames, writer.status == .writing {
             let before = framesWritten
-            repeatLast(until: frames, fallback: nil)
+            drain(to: frames)
             if framesWritten == before { try await Task.sleep(for: .milliseconds(4)) }
         }
         if let failure { throw failure }
@@ -99,15 +105,20 @@ public final class VideoTrackWriter {
         if let failure { throw failure }
     }
 
-    private func repeatLast(until slot: Int, fallback: CVPixelBuffer?) {
-        guard framesWritten < min(slot, limit), let picture = lastBuffer ?? fallback ?? blackFrame() else { return }
+    /// Writes frames up to `slot`, for as long as the encoder accepts them.
+    private func drain(to slot: Int) {
         while framesWritten < min(slot, limit) {
-            guard write(picture) else { return }
-            repeatedFrames += 1
+            if let first = waiting.first, first.slot <= framesWritten {
+                guard write(first.picture) else { return }
+                current = first.picture
+                waiting.removeFirst()
+            } else {
+                guard let picture = current ?? waiting.first?.picture ?? blackFrame(), write(picture) else { return }
+                repeatedFrames += 1
+            }
         }
     }
 
-    @discardableResult
     private func write(_ buffer: CVPixelBuffer) -> Bool {
         guard framesWritten < limit, writer.status == .writing, input.isReadyForMoreMediaData else { return false }
         let time = CMTime(value: CMTimeValue(framesWritten), timescale: CMTimeScale(fps))

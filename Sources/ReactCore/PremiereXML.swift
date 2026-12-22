@@ -156,7 +156,7 @@ struct PremiereXML {
 
     /// Premiere only decodes escaped spaces, percent signs and non-ASCII characters.
     static func pathURL(_ url: URL) -> String {
-        let encoded = url.path.utf8.map { byte -> String in
+        let encoded = url.path.precomposedStringWithCanonicalMapping.utf8.map { byte -> String in
             byte <= 32 || byte >= 127 || byte == UInt8(ascii: "%") ? String(format: "%%%02X", byte) : String(UnicodeScalar(byte))
         }.joined()
         return escape("file://localhost" + encoded)

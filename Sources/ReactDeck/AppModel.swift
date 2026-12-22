@@ -305,9 +305,9 @@ enum AudioOutput {
         return read(device, kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput, &source) && source == 0x6973_706B // 'ispk'
     }
 
-    private static func read<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope, _ value: inout T) -> Bool {
+    private static func read(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope, _ value: inout UInt32) -> Bool {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
-        var size = UInt32(MemoryLayout<T>.size)
+        var size = UInt32(MemoryLayout<UInt32>.size)
         return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr
     }
 }

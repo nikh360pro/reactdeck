@@ -67,7 +67,7 @@ func record(_ url: URL, _ info: VideoInfo, bitrate: Int, _ draw: @escaping (Doub
     try await writer.finish(frames: Int(length) * fps)
 }
 
-let camera = VideoInfo(width: 1920, height: 1080), screen = VideoInfo(width: 3024, height: 1964)
+let camera = VideoInfo(width: 1920, height: 1080), screen = VideoInfo(width: 1512, height: 982)
 try await record(session.camera, camera, bitrate: 8_000_000) { t in
     NSColor(calibratedRed: 0.16, green: 0.12, blue: 0.24, alpha: 1).setFill()
     NSRect(x: 0, y: 0, width: 1920, height: 1080).fill()
@@ -82,11 +82,11 @@ try await record(session.camera, camera, bitrate: 8_000_000) { t in
 }
 try await record(session.screen, screen, bitrate: 12_000_000) { t in
     (playing(t) ? NSColor(calibratedRed: 0.05, green: 0.25, blue: 0.4, alpha: 1) : NSColor(calibratedWhite: 0.15, alpha: 1)).setFill()
-    NSRect(x: 0, y: 0, width: 3024, height: 1964).fill()
+    NSRect(x: 0, y: 0, width: 1512, height: 982).fill()
     NSColor.systemRed.setFill()
-    NSRect(x: 100, y: 200, width: 2824 * t / length, height: 24).fill()
-    text(playing(t) ? "VIDEO PLAYING" : "PAUSED", 200, CGPoint(x: 700, y: 1000))
-    text(String(format: "SCREEN  %05.1f", t), 110, CGPoint(x: 100, y: 300))
+    NSRect(x: 50, y: 100, width: 1412 * t / length, height: 12).fill()
+    text(playing(t) ? "VIDEO PLAYING" : "PAUSED", 100, CGPoint(x: 350, y: 500))
+    text(String(format: "SCREEN  %05.1f", t), 55, CGPoint(x: 50, y: 150))
 }
 
 let mic = try AudioTrackWriter(url: session.mic, channels: 1, bits: 24)

@@ -122,6 +122,18 @@ final class ReactCoreTests: XCTestCase {
         XCTAssertLessThanOrEqual(writer.repeatedFrames, 3)
     }
 
+    /// Two pictures can land in one frame. If the screen then goes still, the newer one must stay.
+    func testLastPictureBeforeAStillScreenWins() async throws {
+        let writer = try videoWriter("last.mov")
+        push(writer, picture(40), 0)
+        push(writer, picture(40), 1)
+        push(writer, picture(230), 1.003)
+        try await writer.finish(frames: 90)
+        let flashes = try await SyncAnalyzer.flashes(in: folder.appendingPathComponent("last.mov"))
+        XCTAssertEqual(flashes.count, 1)
+        XCTAssertEqual(flashes.first ?? 0, 1, accuracy: 0.034)
+    }
+
     func testDifferentSizedPictureIsFitted() async throws {
         let writer = try videoWriter("window.mov")
         push(writer, picture(100), 0)
