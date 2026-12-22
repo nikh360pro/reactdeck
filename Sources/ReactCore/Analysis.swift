@@ -1,7 +1,7 @@
 import Foundation
 
-public struct Segment: Codable, Equatable {
-    public enum Kind: String, Codable {
+public struct Segment: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable {
         case watching      // the video plays, the creator is quiet
         case talkingOver   // both at once
         case talking       // the video is paused, the creator talks
@@ -14,13 +14,13 @@ public struct Segment: Codable, Equatable {
     public var length: Double { end - start }
 }
 
-public struct Moment: Codable, Equatable {
+public struct Moment: Codable, Equatable, Sendable {
     public var time: Double
     public var markedByHand: Bool
 }
 
 /// What happened in a recording, worked out from the two separate audio files.
-public struct Analysis: Codable {
+public struct Analysis: Codable, Sendable {
     public var duration: Double
     public var segments: [Segment]
     public var moments: [Moment]

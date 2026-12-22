@@ -6,7 +6,7 @@ public enum HostClock {
     public static var now: CMTime { CMClockGetTime(CMClockGetHostTimeClock()) }
 }
 
-public struct VideoInfo: Codable, Equatable {
+public struct VideoInfo: Codable, Equatable, Sendable {
     public var width: Int
     public var height: Int
     public init(width: Int, height: Int) {
@@ -15,7 +15,7 @@ public struct VideoInfo: Codable, Equatable {
     }
 }
 
-public struct LogEntry: Codable {
+public struct LogEntry: Codable, Sendable {
     public var time: Double
     public var message: String
     public init(time: Double, message: String) {
@@ -25,8 +25,8 @@ public struct LogEntry: Codable {
 }
 
 /// Everything we know about a recording, saved as session.json next to the files.
-public struct SessionManifest: Codable {
-    public enum State: String, Codable { case recording, recorded }
+public struct SessionManifest: Codable, Sendable {
+    public enum State: String, Codable, Sendable { case recording, recorded }
 
     public var state: State = .recording
     public var createdAt = Date()
@@ -45,7 +45,7 @@ public struct SessionManifest: Codable {
     public init(fps: Int) { self.fps = fps }
 }
 
-public struct SessionFolder: Equatable {
+public struct SessionFolder: Equatable, Sendable {
     public let url: URL
     public init(url: URL) { self.url = url }
 

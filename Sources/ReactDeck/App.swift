@@ -44,6 +44,8 @@ enum SelfTest {
     static func run(_ model: AppModel, output: URL) async {
         do {
             try await Task.sleep(for: .seconds(4))
+            // Stops the normal start-up from swapping streams underneath the check.
+            model.phase = .working("Checking sync")
             let outcome = try await SyncCheck.run(model.recorder, in: output, fps: 30)
             let manifest = try outcome.folder.load()
             print("SYNCCHECK frames=\(manifest.durationFrames) camera=\(manifest.camera != nil) screen=\(manifest.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(manifest.hasMic)")

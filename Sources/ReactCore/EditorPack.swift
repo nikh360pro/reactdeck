@@ -1,6 +1,6 @@
 import AVFoundation
 
-public struct EditorPackResult {
+public struct EditorPackResult: Sendable {
     public var manifest: SessionManifest
     public var analysis: Analysis
     public var shorts: [URL]

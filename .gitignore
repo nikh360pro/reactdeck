@@ -5,3 +5,4 @@ signing/
 *.p12
 *.pem
 .DS_Store
+sample/

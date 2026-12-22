@@ -61,6 +61,8 @@ final class AppModel {
     private var restarting: Set<String> = []
     private var loggedWarnings: Set<String> = []
 
+    private var mainWindow: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true } }
+
     private func save(_ value: Any?, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
 
     // MARK: Setup
@@ -95,6 +97,7 @@ final class AppModel {
     }
 
     private func startDesktopAudio() async {
+        guard phase == .setup || phase == .recording else { return }
         do { try await recorder.desktop.start() } catch { recorder.desktop.monitor.markStopped() }
     }
 
@@ -126,7 +129,7 @@ final class AppModel {
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Recording")
         phase = .recording
         hud.show(self)
-        NSApp.windows.first { $0.identifier?.rawValue == "main" }?.miniaturize(nil)
+        mainWindow?.miniaturize(nil)
     }
 
     func mark() {
@@ -140,8 +143,7 @@ final class AppModel {
         phase = .working("Saving your recording")
         hud.hide()
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
-        let window = NSApp.windows.first { $0.identifier?.rawValue == "main" }
-        window?.deminiaturize(nil)
+        mainWindow?.deminiaturize(nil)
         NSApp.activate()
         do {
             await open(try await recorder.finish())

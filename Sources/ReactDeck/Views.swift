@@ -306,20 +306,21 @@ private struct SessionMap: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Canvas { context, size in
-                let scale = size.width / max(1, analysis.duration)
+                let scale = size.width / CGFloat(max(1, analysis.duration))
                 let lane = (size.height - 26) / 2
-                for (y, color, isOn) in [
-                    (18.0, Theme.voice, { (k: Segment.Kind) in k == .talking || k == .talkingOver }),
-                    (22 + lane, Theme.source, { (k: Segment.Kind) in k.sourcePlaying }),
-                ] {
+                let lanes: [(CGFloat, Color, (Segment.Kind) -> Bool)] = [
+                    (18, Theme.voice, { $0 == .talking || $0 == .talkingOver }),
+                    (22 + lane, Theme.source, { $0.sourcePlaying }),
+                ]
+                for (y, color, isOn) in lanes {
                     context.fill(Path(roundedRect: CGRect(x: 0, y: y, width: size.width, height: lane), cornerRadius: 5), with: .color(Theme.panel))
                     for segment in analysis.segments where isOn(segment.kind) {
-                        let rect = CGRect(x: segment.start * scale, y: y, width: max(1, segment.length * scale), height: lane)
+                        let rect = CGRect(x: CGFloat(segment.start) * scale, y: y, width: max(1, CGFloat(segment.length) * scale), height: lane)
                         context.fill(Path(rect), with: .color(color))
                     }
                 }
                 for moment in analysis.moments {
-                    let x = moment.time * scale
+                    let x = CGFloat(moment.time) * scale
                     context.fill(Path(ellipseIn: CGRect(x: x - 5, y: 0, width: 10, height: 10)), with: .color(Theme.record))
                     context.fill(Path(CGRect(x: x - 0.75, y: 8, width: 1.5, height: size.height - 8)), with: .color(Theme.record))
                 }
