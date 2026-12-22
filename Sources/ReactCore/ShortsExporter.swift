@@ -42,6 +42,10 @@ enum ShortsExporter {
             throw CocoaError(.featureUnsupported)
         }
         session.videoComposition = video
+        // Without a mix, voice and video sound stay on separate tracks and most players play only one.
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = composition.tracks(withMediaType: .audio).map { AVMutableAudioMixInputParameters(track: $0) }
+        session.audioMix = mix
         session.outputURL = output
         session.outputFileType = .mp4
         await session.export()
