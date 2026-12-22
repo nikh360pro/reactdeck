@@ -193,6 +193,7 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     @MainActor private var stream: SCStream?
     @MainActor private var starting: Task<Void, Error>?
     private var writer: VideoTrackWriter?
+    private var latest: CVPixelBuffer?
     private var lastPreview = 0.0
 
     /// Starts run one after another. Two at once would leave a second capture feeding the same file.
@@ -241,6 +242,7 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
               info[.status] as? Int == SCFrameStatus.complete.rawValue
         else { return }
         monitor.sawPicture(VideoInfo(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture)))
+        latest = picture
         writer?.append(picture, at: hostTime(sample, from: stream.synchronizationClock))
 
         let now = CACurrentMediaTime()
@@ -255,7 +257,13 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 
     func stream(_ stream: SCStream, didStopWithError error: Error) { monitor.markStopped() }
 
-    func setWriter(_ new: VideoTrackWriter?) { queue.sync { writer = new } }
+    /// A still screen sends nothing, so the file starts with the picture already showing instead of black.
+    func setWriter(_ new: VideoTrackWriter?) {
+        queue.sync {
+            writer = new
+            if let latest { new?.append(latest, at: HostClock.now) }
+        }
+    }
     func setLimit(frames: Int) { queue.sync { writer?.setLimit(frames: frames) } }
     /// Screen pictures arrive within a few hundredths of a second, so waiting a quarter second is safe,
     /// and it leaves few enough frames to write that a paused video resumes without a stutter.
