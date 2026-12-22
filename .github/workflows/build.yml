@@ -8,15 +8,24 @@ permissions:
 concurrency:
   group: build
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
 jobs:
-  build:
+  test:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Test the engine
-        run: swift test 2>&1 | tail -80
-        shell: bash -o pipefail {0}
+      - run: swift build --build-tests
+      # Each test runs in its own process, several at a time.
+      - run: swift test --skip-build --parallel
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
       - name: Load signing certificate
         env:
           P12: ${{ secrets.SIGN_P12 }}
@@ -30,32 +39,58 @@ jobs:
           security import "$RUNNER_TEMP/sign.p12" -k "$KEYCHAIN" -P "$PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" > /dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          echo "SIGN_ID=$(security find-identity -p codesigning "$KEYCHAIN" | awk '/ReactDeck/ {print $2; exit}')" >> "$GITHUB_ENV"
           rm "$RUNNER_TEMP/sign.p12"
-      - name: Build the app
-        run: ./scripts/build_app.sh
-      - name: Make a sample session
-        run: swift run -c release samplegen "$RUNNER_TEMP/out"
-      - name: Record the real screen and measure sync
-        continue-on-error: true
-        timeout-minutes: 3
-        run: |
-          mkdir -p "$RUNNER_TEMP/out/synccheck"
-          dist/ReactDeck.app/Contents/MacOS/ReactDeck --synccheck "$RUNNER_TEMP/out/synccheck" 2>&1 | tee "$RUNNER_TEMP/out/synccheck.txt"
-      - name: Take screenshots
-        continue-on-error: true
-        timeout-minutes: 3
-        run: |
-          dist/ReactDeck.app/Contents/MacOS/ReactDeck > "$RUNNER_TEMP/out/app1.txt" 2>&1 & sleep 12
-          screencapture -x "$RUNNER_TEMP/out/setup.png"; kill %1; sleep 1
-          dist/ReactDeck.app/Contents/MacOS/ReactDeck --open "$RUNNER_TEMP/out/Sample Reaction" > "$RUNNER_TEMP/out/app2.txt" 2>&1 & sleep 40
-          screencapture -x "$RUNNER_TEMP/out/result.png"; kill %2 || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: output
-          path: ${{ runner.temp }}/out
+          SIGN_ID="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/ReactDeck/ {print $2; exit}')"
+          test -n "$SIGN_ID"
+          echo "SIGN_ID=$SIGN_ID" >> "$GITHUB_ENV"
+      - run: bash scripts/build_app.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ReactDeck
           path: dist/ReactDeck.dmg
+
+  sample:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build -c release --product samplegen
+      - run: .build/release/samplegen sample
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample
+          path: sample
+
+  # The real app on a real Mac screen, on the oldest and newest system GitHub offers.
+  live:
+    needs: [app, sample]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+      - run: |
+          mkdir -p out/synccheck
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" in/ReactDeck/ReactDeck.dmg
+          cp -R "$RUNNER_TEMP/dmg/ReactDeck.app" .
+      - name: Record the screen and measure sync
+        timeout-minutes: 3
+        run: ReactDeck.app/Contents/MacOS/ReactDeck --synccheck "$PWD/out/synccheck" 2>&1 | tee out/synccheck.txt
+      - name: Screenshots
+        if: always()
+        timeout-minutes: 3
+        run: |
+          ReactDeck.app/Contents/MacOS/ReactDeck > out/setup.txt 2>&1 & A=$!
+          sleep 10; screencapture -x out/setup.png; kill $A; sleep 1
+          ReactDeck.app/Contents/MacOS/ReactDeck --open "$PWD/in/sample/Sample Reaction" > out/result.txt 2>&1 & B=$!
+          sleep 35; screencapture -x out/result.png; kill $B
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-${{ matrix.os }}
+          path: out
