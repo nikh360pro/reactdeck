@@ -75,8 +75,8 @@ final class ReactCoreTests: XCTestCase {
         return buffer
     }
 
-    private func videoWriter(_ name: String) throws -> VideoTrackWriter {
-        let writer = try VideoTrackWriter(url: folder.appendingPathComponent(name), info: VideoInfo(width: 640, height: 360), fps: 30, bitrate: 2_000_000)
+    private func videoWriter(_ name: String, codec: AVVideoCodecType = VideoTrackWriter.bestCodec) throws -> VideoTrackWriter {
+        let writer = try VideoTrackWriter(url: folder.appendingPathComponent(name), info: VideoInfo(width: 640, height: 360), fps: 30, bitrate: 2_000_000, codec: codec)
         writer.arm(start: start)
         return writer
     }
@@ -135,7 +135,7 @@ final class ReactCoreTests: XCTestCase {
     }
 
     func testDifferentSizedPictureIsFitted() async throws {
-        let writer = try videoWriter("window.mov")
+        let writer = try videoWriter("window.mov", codec: .hevc)
         push(writer, picture(100), 0)
         push(writer, picture(200, width: 400, height: 400), 1)
         try await writer.finish(frames: 60)

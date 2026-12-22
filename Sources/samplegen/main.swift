@@ -59,11 +59,12 @@ func record(_ url: URL, _ info: VideoInfo, bitrate: Int, _ draw: @escaping (Doub
     for step in 0..<Int(length * 10) {
         let t = Double(step) / 10
         writer.append(canvas.draw { draw(t) }, at: at(t))
-        while writer.framesWritten < Int(t * Double(fps)) {
+        while writer.framesWritten < Int(t * Double(fps)), writer.failure == nil {
             try await Task.sleep(for: .milliseconds(1))
             writer.advance(to: at(t))
         }
     }
+    print(url.lastPathComponent, VideoTrackWriter.bestCodec.rawValue, "frames", writer.framesWritten, writer.failure.map { "failed: \($0)" } ?? "")
     try await writer.finish(frames: Int(length) * fps)
 }
 

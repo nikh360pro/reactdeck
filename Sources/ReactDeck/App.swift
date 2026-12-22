@@ -48,7 +48,7 @@ enum SelfTest {
             model.phase = .working("Checking sync")
             let outcome = try await SyncCheck.run(model.recorder, in: output, fps: 30)
             let manifest = try outcome.folder.load()
-            print("SYNCCHECK frames=\(manifest.durationFrames) camera=\(manifest.camera != nil) screen=\(manifest.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(manifest.hasMic)")
+            print("SYNCCHECK codec=\(VideoTrackWriter.bestCodec.rawValue) frames=\(manifest.durationFrames) camera=\(manifest.camera != nil) screen=\(manifest.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(manifest.hasMic)")
             print("SYNCCHECK flashes=\(outcome.flashes) desktop=\(outcome.desktopBeeps) mic=\(outcome.micBeeps)")
             print("SYNCCHECK " + outcome.summary.replacingOccurrences(of: "\n", with: " | "))
             _ = try await EditorPack.build(outcome.folder, makeShorts: true) { print("SYNCCHECK step: \($0)") }

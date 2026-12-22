@@ -22,7 +22,20 @@ public final class VideoTrackWriter {
     private var waiting: [(slot: Int, picture: CVPixelBuffer)] = []
     private var scaler: VTPixelTransferSession?
 
-    public init(url: URL, info: VideoInfo, fps: Int, bitrate: Int, codec: AVVideoCodecType = .hevc) throws {
+    /// HEVC when the Mac has a chip for it. Without one it is far too slow to record live, so
+    /// older Macs use H.264.
+    public static let bestCodec: AVVideoCodecType = {
+        var list: CFArray?
+        VTCopyVideoEncoderList(nil, &list)
+        let encoders = list as? [[CFString: Any]] ?? []
+        let hasChip = encoders.contains {
+            $0[kVTVideoEncoderList_CodecType] as? UInt32 == kCMVideoCodecType_HEVC
+                && $0[kVTVideoEncoderList_IsHardwareAccelerated] as? Bool == true
+        }
+        return hasChip ? .hevc : .h264
+    }()
+
+    public init(url: URL, info: VideoInfo, fps: Int, bitrate: Int, codec: AVVideoCodecType = VideoTrackWriter.bestCodec) throws {
         self.info = info
         self.fps = fps
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -38,7 +51,8 @@ public final class VideoTrackWriter {
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
             ],
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: bitrate,
+                // H.264 needs more data for the same quality.
+                AVVideoAverageBitRateKey: codec == .h264 ? bitrate * 3 / 2 : bitrate,
                 AVVideoExpectedSourceFrameRateKey: fps,
                 // One keyframe a second keeps scrubbing fast in the editor.
                 AVVideoMaxKeyFrameIntervalKey: fps,
