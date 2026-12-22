@@ -55,7 +55,7 @@ enum SyncCheck {
             try await Task.sleep(for: .milliseconds(1200))
             window.backgroundColor = .white
             window.displayIfNeeded()
-            if canPlay { player.scheduleBuffer(beep, at: nil) }
+            if canPlay { player.scheduleBuffer(beep, completionHandler: nil) }
             try await Task.sleep(for: .milliseconds(250))
             window.backgroundColor = .black
         }
