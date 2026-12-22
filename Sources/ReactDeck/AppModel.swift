@@ -228,7 +228,8 @@ final class AppModel {
     private func keepAlive(mic: Snapshot, desktop: Snapshot) {
         guard CGPreflightScreenCaptureAccess() else { return }
         if desktop.stopped || desktop.idle > 5 { restart("desktop") { await self.startDesktopAudio() } }
-        if recorder.screen.monitor.snapshot.stopped {
+        // Also when it never started, so the screen does not wait for the camera question at launch.
+        if recorder.screen.monitor.snapshot.stopped || recorder.screen.monitor.snapshot.size == nil {
             restart("screen") {
                 try? await self.recorder.screen.start(target: self.screenTarget, fps: self.fps, showsCursor: self.showsCursor)
             }

@@ -190,12 +190,24 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     let monitor = Monitor()
     let preview = AVSampleBufferDisplayLayer()
     private let queue = DispatchQueue(label: "screen", qos: .userInteractive)
-    private var stream: SCStream?
+    @MainActor private var stream: SCStream?
+    @MainActor private var starting: Task<Void, Error>?
     private var writer: VideoTrackWriter?
     private var lastPreview = 0.0
 
-    func start(target: ScreenTarget.Kind?, fps: Int, showsCursor: Bool, showSelf: Bool = false) async throws {
-        await stop()
+    /// Starts run one after another. Two at once would leave a second capture feeding the same file.
+    @MainActor func start(target: ScreenTarget.Kind?, fps: Int, showsCursor: Bool, showSelf: Bool = false) async throws {
+        let previous = starting
+        let task = Task {
+            _ = await previous?.result
+            try await open(target: target, fps: fps, showsCursor: showsCursor, showSelf: showSelf)
+        }
+        starting = task
+        try await task.value
+    }
+
+    @MainActor private func open(target: ScreenTarget.Kind?, fps: Int, showsCursor: Bool, showSelf: Bool) async throws {
+        if let old = stream { stream = nil; try? await old.stopCapture() }
         let content = try await ScreenKit.content()
         let filter: SCContentFilter
         if case .window(let id)? = target, let window = content.windows.first(where: { $0.windowID == id }) {
@@ -221,12 +233,6 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
         self.stream = stream
-    }
-
-    func stop() async {
-        guard let old = stream else { return }
-        stream = nil
-        try? await old.stopCapture()
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
@@ -259,10 +265,21 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 final class DesktopAudioSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let monitor = Monitor()
     private let queue = DispatchQueue(label: "desktop-audio", qos: .userInteractive)
-    private var stream: SCStream?
+    @MainActor private var stream: SCStream?
+    @MainActor private var starting: Task<Void, Error>?
     private var writer: AudioTrackWriter?
 
-    func start(includeSelf: Bool = false) async throws {
+    @MainActor func start(includeSelf: Bool = false) async throws {
+        let previous = starting
+        let task = Task {
+            _ = await previous?.result
+            try await open(includeSelf: includeSelf)
+        }
+        starting = task
+        try await task.value
+    }
+
+    @MainActor private func open(includeSelf: Bool) async throws {
         if let old = stream { stream = nil; try? await old.stopCapture() }
         let content = try await ScreenKit.content()
         guard let display = content.displays.first else { throw CocoaError(.featureUnsupported) }
