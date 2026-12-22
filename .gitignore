@@ -1,0 +1,7 @@
+.build/
+build/
+dist/
+signing/
+*.p12
+*.pem
+.DS_Store

@@ -1,0 +1,60 @@
+import ReactCore
+import SwiftUI
+
+@main
+struct ReactDeckApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+
+    var body: some Scene {
+        Window("ReactDeck", id: "main") { MainView(model: delegate.model) }
+            .windowStyle(.hiddenTitleBar)
+            .defaultSize(width: 1160, height: 780)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let arguments = CommandLine.arguments
+        // Used by the automated build to test real screen capture.
+        if let index = arguments.firstIndex(of: "--synccheck"), index + 1 < arguments.count {
+            Task { await SelfTest.run(model, output: URL(fileURLWithPath: arguments[index + 1])) }
+        } else if let index = arguments.firstIndex(of: "--open"), index + 1 < arguments.count {
+            Task { await model.open(SessionFolder(url: URL(fileURLWithPath: arguments[index + 1]))) }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { model.phase != .recording }
+
+    /// Quitting mid-recording saves first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard model.phase == .recording else { return .terminateNow }
+        Task {
+            _ = try? await model.recorder.finish()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
+
+@MainActor
+enum SelfTest {
+    static func run(_ model: AppModel, output: URL) async {
+        do {
+            try await Task.sleep(for: .seconds(4))
+            let outcome = try await SyncCheck.run(model.recorder, in: output, fps: 30)
+            let manifest = try outcome.folder.load()
+            print("SYNCCHECK frames=\(manifest.durationFrames) camera=\(manifest.camera != nil) screen=\(manifest.screen.map { "\($0.width)x\($0.height)" } ?? "none") mic=\(manifest.hasMic)")
+            print("SYNCCHECK flashes=\(outcome.flashes) desktop=\(outcome.desktopBeeps) mic=\(outcome.micBeeps)")
+            print("SYNCCHECK " + outcome.summary.replacingOccurrences(of: "\n", with: " | "))
+            _ = try await EditorPack.build(outcome.folder, makeShorts: true) { print("SYNCCHECK step: \($0)") }
+            print("SYNCCHECK done")
+            exit(0)
+        } catch {
+            print("SYNCCHECK failed: \(error)")
+            exit(1)
+        }
+    }
+}
