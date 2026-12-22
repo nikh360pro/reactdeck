@@ -60,6 +60,10 @@ public final class AudioTrackWriter {
     /// Pads or trims to exactly `frames` and closes the file.
     public func finish(frames: Int) throws {
         limit = frames
+        if framesWritten > frames {
+            framesWritten = frames
+            try handle.truncate(atOffset: UInt64(WAV.headerSize + frames * channels * bits / 8))
+        }
         writeSilence(frames - framesWritten)
         updateHeader()
         try handle.close()
@@ -195,8 +199,13 @@ public enum WAV {
                         var count = 0
                         var i = offset
                         while i + sampleBytes <= end {
-                            var value = Int32(raw[i]) | Int32(raw[i + 1]) << 8
-                            value = sampleBytes == 3 ? (value | Int32(raw[i + 2]) << 16) << 8 >> 8 : value << 16 >> 16
+                            // Shifting up and back down again restores the sign.
+                            var value = Int32(raw[i]) | (Int32(raw[i + 1]) << 8)
+                            if sampleBytes == 3 {
+                                value = ((value | (Int32(raw[i + 2]) << 16)) << 8) >> 8
+                            } else {
+                                value = (value << 16) >> 16
+                            }
                             let sample = Double(value) * scale
                             sum += sample * sample
                             count += 1

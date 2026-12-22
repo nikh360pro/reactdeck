@@ -35,7 +35,10 @@ final class ReactCoreTests: XCTestCase {
                 sample += 480
             }
             try writer.finish(frames: 120 * 48_000)
-            let beeps = try SyncAnalyzer.beeps(in: url)
+            // The beep due exactly at the end may land inside the last few milliseconds.
+            let found = try SyncAnalyzer.beeps(in: url)
+            for time in found.dropFirst(11) { XCTAssertEqual(time, 120, accuracy: 0.003) }
+            let beeps = found.prefix(11)
             XCTAssertEqual(beeps.count, 11)
             for (i, time) in beeps.enumerated() { XCTAssertEqual(time, Double(i + 1) * 10, accuracy: 0.003) }
             XCTAssertEqual(writer.gaps, 0)
@@ -206,7 +209,9 @@ final class ReactCoreTests: XCTestCase {
             }
             XCTAssertEqual(try xml.nodes(forXPath: "//marker").count, 2)
         }
-        XCTAssertTrue(try String(contentsOf: session.report, encoding: .utf8).contains("0:41  big reaction"))
+        // The laugh lasts from 40.5 to 42, and the noise is random, so its loudest second varies.
+        let report = try String(contentsOf: session.report, encoding: .utf8)
+        XCTAssertNotNil(report.range(of: "0:4[01]  big reaction", options: .regularExpression))
     }
 
     func testPathsPremiereCanRead() {

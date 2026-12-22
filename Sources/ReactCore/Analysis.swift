@@ -78,7 +78,14 @@ public struct Analysis: Codable, Sendable {
             let end = min(duration, start + window)
             if result.last?.kind == kind { result[result.count - 1].end = end } else { result.append(Segment(kind: kind, start: start, end: end)) }
         }
-        return result
+        // Slivers appear where one sound stops as another starts. They belong to what came before.
+        return result.reduce(into: []) { merged, segment in
+            if let last = merged.last, last.kind == segment.kind || segment.length < 0.3 {
+                merged[merged.count - 1].end = segment.end
+            } else {
+                merged.append(segment)
+            }
+        }
     }
 
     /// Hand-marked moments plus the loudest reactions, at least 20 seconds apart.
